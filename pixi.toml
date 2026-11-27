@@ -1,0 +1,21 @@
+[workspace]
+name = "vertebra-annotator"
+channels = ["conda-forge"]
+platforms = ["win-64", "linux-64", "osx-64", "osx-arm64"]
+
+[dependencies]
+python = ">=3.10"
+matplotlib = "*"
+pillow = "*"
+numpy = "*"
+pydicom = "*"
+
+[feature.compressed.pypi-dependencies]
+pylibjpeg = { version = "*", extras = ["libjpeg", "openjpeg"] }
+
+[environments]
+default = []
+compressed = ["compressed"]
+
+[tasks]
+start = "python annotate.py"

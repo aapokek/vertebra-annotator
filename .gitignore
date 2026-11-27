@@ -1,0 +1,6 @@
+.pixi/
+__pycache__/
+*.pyc
+*_points.csv
+*_annotated.png
+*.dcm
