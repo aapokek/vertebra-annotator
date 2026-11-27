@@ -2,7 +2,8 @@
 
 A lightweight tool for annotating vertebrae in fish X-ray images. Click the
 vertebrae in order and they are numbered automatically. Supports DICOM (.dcm)
-as well as PNG/JPG/TIFF/BMP images.
+as well as PNG/JPG/TIFF/BMP images. Annotate a single image or a whole
+folder in batch mode.
 
 ## Install and run (pixi)
 
@@ -39,29 +40,25 @@ pip install pylibjpeg pylibjpeg-libjpeg pylibjpeg-openjpeg
 
 ## Usage
 
-The program opens a file dialog to choose the image.
+The program opens a start screen with two options:
+
+- **Select image**: annotate a single image, then save it via a file dialog.
+- **Select folder (batch)**: annotate all images in the folder one by one,
+  then choose an output folder where all annotated images are saved
+  (as `<name>_annotated.png`).
+
+After saving, the program returns to the start screen.
 
 | Action | Key |
 |---|---|
 | Annotate a vertebra | Left mouse button |
 | New fish (numbering restarts at 1) | `r` |
 | Undo last point | `u` |
-| Save image + CSV | `s` |
-| Quit | `q` |
+| Save (batch mode: save and go to next image) | `s` |
+| Cancel and return to start screen | `q` |
 
 - Zoom and pan are available from the matplotlib toolbar. While a toolbar
   tool is active, clicks do not place points.
-- Saving opens a file dialog. The annotated image is saved to the chosen
-  location and the coordinates are saved next to it as `<name>_points.csv`.
 - The saved image is the current view, so zoom back out to the full image
-  before saving if you want the whole picture.
-
-## CSV format
-
-```
-fish,vertebra,x,y
-1,1,512.3,204.8
-1,2,530.1,231.0
-```
-
-Coordinates are in original image pixels, regardless of zoom level.
+  before pressing `s` if you want the whole picture.
+- In batch mode, `q` cancels the whole batch and nothing is saved.
