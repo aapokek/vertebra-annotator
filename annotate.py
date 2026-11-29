@@ -33,7 +33,7 @@ def start_screen():
         p = filedialog.askopenfilename(
             parent=win,
             title="Select image",
-            filetypes=[("Images", "*.dcm *.png *.jpg *.jpeg *.tif *.tiff *.bmp"), ("All files", "*.*")])
+            filetypes=[("All files", "*"), ("Images", "*.dcm *.png *.jpg *.jpeg *.tif *.tiff *.bmp")])
         if p:
             paths.append(p)
             win.destroy()
@@ -43,7 +43,8 @@ def start_screen():
         if not d:
             return
         found = sorted(f for f in os.listdir(d)
-                       if f.lower().endswith((".dcm", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp")))
+                       if f.lower().endswith((".dcm", ".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp"))
+                       or is_dicom(os.path.join(d, f)))
         if not found:
             messagebox.showinfo("No images", "No supported images in that folder.", parent=win)
             return
@@ -55,8 +56,16 @@ def start_screen():
     win.wait_window()
     return paths
 
+def is_dicom(path):
+    try:
+        with open(path, "rb") as f:
+            f.seek(128)
+            return f.read(4) == b"DICM"
+    except OSError:
+        return False
+
 def load_image(path):
-    if path.lower().endswith(".dcm"):
+    if path.lower().endswith(".dcm") or is_dicom(path):
         ds = pydicom.dcmread(path)
         img = ds.pixel_array.astype(float)
         if img.ndim == 3 and img.shape[-1] != 3:
