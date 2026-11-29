@@ -61,10 +61,11 @@ pip install pylibjpeg pylibjpeg-libjpeg pylibjpeg-openjpeg
 
 The program opens a start screen with two options:
 
-- **Select image**: annotate a single image, then save it via a file dialog.
+- **Select image**: annotate a single image, then save it as a JPEG via a file
+  dialog (the name is prefilled as `<name>_annotated.jpg`).
 - **Select folder (batch)**: annotate all images in the folder one by one,
   then choose an output folder where all annotated images are saved
-  (as `<name>_annotated.png`).
+  (as `<name>_annotated.jpg`).
 
 After saving, the program returns to the start screen.
 

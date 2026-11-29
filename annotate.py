@@ -349,8 +349,9 @@ while True:
     if len(paths) == 1:
         out = filedialog.asksaveasfilename(
             title="Save image",
-            defaultextension=".png",
-            filetypes=[("PNG", "*.png"), ("JPEG", "*.jpg")])
+            initialfile=os.path.splitext(os.path.basename(paths[0]))[0] + "_annotated.jpg",
+            defaultextension=".jpg",
+            filetypes=[("JPEG", "*.jpg")])
         if out:
             results[0][1].save(out)
             print(f"Saved {out}")
@@ -358,6 +359,6 @@ while True:
         folder = filedialog.askdirectory(title="Select output folder")
         if folder:
             for path, annotated in results:
-                name = os.path.splitext(os.path.basename(path))[0] + "_annotated.png"
+                name = os.path.splitext(os.path.basename(path))[0] + "_annotated.jpg"
                 annotated.save(os.path.join(folder, name))
             print(f"Saved {len(results)} images to {folder}")
