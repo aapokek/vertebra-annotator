@@ -72,7 +72,7 @@ After saving, the program returns to the start screen.
 |---|---|
 | Annotate a vertebra | Left click |
 | Pan | Left click and drag |
-| Zoom in / out | `+` / `-` |
+| Zoom in / out | `+` / `-` or mouse wheel |
 | Reset view | `h` |
 | Rotate image 90° clockwise | `r` |
 | New fish (numbering restarts at 1) | `n` |
@@ -80,8 +80,8 @@ After saving, the program returns to the start screen.
 | Save (batch mode: save and go to next image) | `s` |
 | Cancel and return to start screen | `q` |
 
-- A click places a mark, dragging pans the view. `+` / `-` zoom around the
-  mouse pointer. The matplotlib toolbar tools also work, and while one is
+- A click places a mark, dragging pans the view. `+` / `-` or the mouse wheel
+  zoom around the mouse pointer. The matplotlib toolbar tools also work, and while one is
   active, clicks do not place points.
 - Rotating (`r`) turns the image and the marks already placed together, and
   the saved image keeps the rotation.
@@ -90,16 +90,16 @@ After saving, the program returns to the start screen.
 - In batch mode, `q` cancels the whole batch and nothing is saved.
 
 ## Marking settings
-
-Marker type, marker size, marker colour, font size and font colour are set on the start
+Marker type, label position, marker size, marker colour, font size and font colour are set on the start
 screen and saved automatically to gitignored `.vertebra_annotator.json` next to
 `annotate.py`, so they are remembered between runs. Font and marker sizes are
 percentages of the image width, so every mark looks identical relative to the
 image regardless of the zoom level it was placed at and of the image
 resolution. The marker types are the matplotlib marker set (cross, plus, circle, 
 triangles, square, star and so on, except the single-pixel marker). Shapes are 
-drawn hollow so the vertebra stays visible. Choose `none` to show only the numbers, 
-centred on the click.
+drawn hollow so the vertebra stays visible. The default marker is a point. Choose `none` to show only the
+numbers, centred on the click. The label position sets where the number is
+placed relative to the marker (top right, top, left and so on).
 
 ## Troubleshooting
 

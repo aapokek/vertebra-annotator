@@ -18,14 +18,27 @@ MARKER_NAMES = {"x": "cross", "X": "cross filled"}
 MARKERS = {"none": "none"}
 MARKERS.update({MARKER_NAMES.get(k, v.replace("_", " ")) + f" [{k}]": k
                 for k, v in MarkerStyle.markers.items() if v != "nothing" and k != ","})
-settings = {"marker": "+", "font_pct": 1.0, "marker_pct": 1.0, "cross_color": "#ff0000", "text_color": "#ffff00"}
+LABEL_POSITIONS = {
+    "top right": (1, -1, "left", "bottom"),
+    "top": (0, -1, "center", "bottom"),
+    "top left": (-1, -1, "right", "bottom"),
+    "right": (1, 0, "left", "center"),
+    "left": (-1, 0, "right", "center"),
+    "bottom right": (1, 1, "left", "top"),
+    "bottom": (0, 1, "center", "top"),
+    "bottom left": (-1, 1, "right", "top"),
+}
+settings = {"marker": ".", "label_pos": "top right", "font_pct": 0.5, "marker_pct": 0.5,
+            "cross_color": "#ff0000", "text_color": "#ffff00"}
 try:
     with open(CONFIG_PATH) as f:
         settings.update({k: v for k, v in json.load(f).items() if k in settings})
 except (OSError, ValueError):
     pass
 if settings["marker"] not in MARKERS.values():
-    settings["marker"] = "+"
+    settings["marker"] = "."
+if settings["label_pos"] not in LABEL_POSITIONS:
+    settings["label_pos"] = "top right"
 
 def save_settings():
     try:
@@ -46,7 +59,7 @@ def start_screen():
         win,
         text=("Click vertebrae in order, numbering is automatic.\n\n"
               "click = add mark, drag = pan\n"
-              "+ / - = zoom, h = reset view\n"
+              "+ / - or mouse wheel = zoom, h = reset view\n"
               "r = rotate 90 degrees clockwise\n"
               "n = new fish (numbering restarts at 1)\n"
               "u = undo last point\n"
@@ -104,15 +117,24 @@ def start_screen():
     marker_box.set(next(label for label, key in MARKERS.items() if key == settings["marker"]))
     marker_box.bind("<<ComboboxSelected>>", set_marker)
     marker_box.grid(row=0, column=1, padx=5)
+    def set_label_pos(event):
+        settings["label_pos"] = label_box.get()
+        save_settings()
+
+    tk.Label(box, text="Label position").grid(row=1, column=0, sticky="w", padx=5, pady=2)
+    label_box = ttk.Combobox(box, values=list(LABEL_POSITIONS), state="readonly", width=22)
+    label_box.set(settings["label_pos"])
+    label_box.bind("<<ComboboxSelected>>", set_label_pos)
+    label_box.grid(row=1, column=1, padx=5)
     numbers = [("font_pct", "Font size (% of image width)"), ("marker_pct", "Marker size (% of image width)")]
-    for row, (key, label) in enumerate(numbers, start=1):
+    for row, (key, label) in enumerate(numbers, start=2):
         var = tk.StringVar(value=f"{settings[key]:g}")
         var.trace_add("write", lambda *args, k=key, v=var: set_number(k, v))
         tk.Label(box, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=2)
         tk.Spinbox(box, from_=0, to=20, increment=0.1, format="%.1f", width=6,
                    textvariable=var).grid(row=row, column=1, padx=5)
     colors = [("cross_color", "Marker colour"), ("text_color", "Font colour")]
-    for row, (key, label) in enumerate(colors, start=len(numbers) + 1):
+    for row, (key, label) in enumerate(colors, start=len(numbers) + 2):
         swatch = tk.Label(box, width=8, bg=settings[key], relief="sunken")
         swatch.bind("<Button-1>", lambda event, k=key, s=swatch: pick_color(k, s))
         tk.Label(box, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=2)
@@ -154,8 +176,15 @@ base_px = 1
 def size_px(key):
     return settings[key] / 100 * base_px
 
-def label_offset():
-    return 0 if settings["marker"] == "none" else size_px("marker_pct") / 2
+def label_position():
+    if settings["marker"] == "none":
+        return (0, 0, "center", "center")
+    return LABEL_POSITIONS[settings["label_pos"]]
+
+def label_xy(x, y):
+    dx, dy = label_position()[:2]
+    offset = size_px("marker_pct") / 2
+    return x + dx * offset, y + dy * offset
 
 def style_mark(dot, txt):
     dot.set_markersize(size_px("marker_pct") * px_scale)
@@ -173,11 +202,10 @@ def update_marks(*args):
 def add_mark(x, y):
     global count
     count += 1
-    offset = label_offset()
+    ha, va = label_position()[2:]
     dot, = ax.plot(x, y, marker=settings["marker"], linestyle="none",
                    color=settings["cross_color"], markerfacecolor="none")
-    txt = ax.text(x + offset, y - offset, str(count), color=settings["text_color"],
-                  ha="left" if offset else "center", va="baseline" if offset else "center")
+    txt = ax.text(*label_xy(x, y), str(count), color=settings["text_color"], ha=ha, va=va)
     style_mark(dot, txt)
     artists.append((dot, txt))
     fig.canvas.draw_idle()
@@ -225,17 +253,20 @@ def zoom(factor, event):
     ax.set_ylim([y + (v - y) / factor for v in ylim])
     fig.canvas.draw_idle()
 
+def on_scroll(event):
+    if event.inaxes == ax:
+        zoom(1.25 if event.step > 0 else 1 / 1.25, event)
+
 def rotate():
     height = im.get_array().shape[0]
     data = np.rot90(im.get_array(), -1)
     im.set_data(data)
     im.set_extent((-0.5, data.shape[1] - 0.5, data.shape[0] - 0.5, -0.5))
-    offset = label_offset()
     for dot, txt in artists:
         x = height - 1 - dot.get_ydata()[0]
         y = dot.get_xdata()[0]
         dot.set_data([x], [y])
-        txt.set_position((x + offset, y - offset))
+        txt.set_position(label_xy(x, y))
     ax.set_xlim(-0.5, data.shape[1] - 0.5)
     ax.set_ylim(data.shape[0] - 0.5, -0.5)
     fig.canvas.toolbar.update()
@@ -286,6 +317,7 @@ def annotate(img, title):
     fig.canvas.mpl_connect("button_press_event", on_press)
     fig.canvas.mpl_connect("motion_notify_event", on_motion)
     fig.canvas.mpl_connect("button_release_event", on_release)
+    fig.canvas.mpl_connect("scroll_event", on_scroll)
     fig.canvas.mpl_connect("key_press_event", on_key)
     update_marks()
     plt.show()
@@ -299,10 +331,10 @@ while True:
     for i, path in enumerate(paths, 1):
         if len(paths) > 1:
             title = (f"{os.path.basename(path)} ({i}/{len(paths)})\n"
-                     "click = mark | drag = pan | +/- = zoom | h = reset view\n"
+                     "click = mark | drag = pan | +/-/wheel = zoom | h = reset view\n"
                      "r = rotate | n = new fish | u = undo | s = save and next | q = cancel batch")
         else:
-            title = ("click = mark | drag = pan | +/- = zoom | h = reset view\n"
+            title = ("click = mark | drag = pan | +/-/wheel = zoom | h = reset view\n"
                      "r = rotate | n = new fish | u = undo | s = save | q = cancel")
         annotated = annotate(load_image(path), title)
         if annotated is None:
