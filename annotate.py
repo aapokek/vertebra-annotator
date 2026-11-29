@@ -1,15 +1,38 @@
 import io
+import json
 import os
 import numpy as np
 import tkinter as tk
-from tkinter import filedialog, messagebox
+from tkinter import colorchooser, filedialog, messagebox, ttk
 import matplotlib.pyplot as plt
+from matplotlib.markers import MarkerStyle
 import pydicom
 from PIL import Image
 
 plt.rcParams["keymap.save"] = []
 plt.rcParams["keymap.quit"] = []
 plt.rcParams["keymap.home"] = ["h", "home"]
+
+CONFIG_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".vertebra_annotator.json")
+MARKER_NAMES = {"x": "cross", "X": "cross filled"}
+MARKERS = {"none": "none"}
+MARKERS.update({MARKER_NAMES.get(k, v.replace("_", " ")) + f" [{k}]": k
+                for k, v in MarkerStyle.markers.items() if v != "nothing" and k != ","})
+settings = {"marker": "+", "font_pct": 1.0, "marker_pct": 1.0, "cross_color": "#ff0000", "text_color": "#ffff00"}
+try:
+    with open(CONFIG_PATH) as f:
+        settings.update({k: v for k, v in json.load(f).items() if k in settings})
+except (OSError, ValueError):
+    pass
+if settings["marker"] not in MARKERS.values():
+    settings["marker"] = "+"
+
+def save_settings():
+    try:
+        with open(CONFIG_PATH, "w") as f:
+            json.dump(settings, f)
+    except OSError:
+        pass
 
 root = tk.Tk()
 root.withdraw()
@@ -22,7 +45,10 @@ def start_screen():
     tk.Label(
         win,
         text=("Click vertebrae in order, numbering is automatic.\n\n"
-              "r = new fish (numbering restarts at 1)\n"
+              "click = add mark, drag = pan\n"
+              "+ / - = zoom, h = reset view\n"
+              "r = rotate 90 degrees clockwise\n"
+              "n = new fish (numbering restarts at 1)\n"
               "u = undo last point\n"
               "s = save (batch mode: save and go to next image)\n"
               "q = cancel and return here\n\n"
@@ -50,6 +76,47 @@ def start_screen():
             return
         paths.extend(os.path.join(d, f) for f in found)
         win.destroy()
+
+    def set_number(key, var):
+        try:
+            value = float(var.get())
+        except ValueError:
+            return
+        if value >= 0:
+            settings[key] = value
+            save_settings()
+
+    def pick_color(key, swatch):
+        color = colorchooser.askcolor(color=settings[key], parent=win)[1]
+        if color:
+            settings[key] = color
+            swatch.config(bg=color)
+            save_settings()
+
+    box = tk.LabelFrame(win, text="Marking settings (saved automatically)")
+    box.pack(padx=20, pady=(0, 10), fill="x")
+    def set_marker(event):
+        settings["marker"] = MARKERS[marker_box.get()]
+        save_settings()
+
+    tk.Label(box, text="Marker type").grid(row=0, column=0, sticky="w", padx=5, pady=2)
+    marker_box = ttk.Combobox(box, values=list(MARKERS), state="readonly", width=22)
+    marker_box.set(next(label for label, key in MARKERS.items() if key == settings["marker"]))
+    marker_box.bind("<<ComboboxSelected>>", set_marker)
+    marker_box.grid(row=0, column=1, padx=5)
+    numbers = [("font_pct", "Font size (% of image width)"), ("marker_pct", "Marker size (% of image width)")]
+    for row, (key, label) in enumerate(numbers, start=1):
+        var = tk.StringVar(value=f"{settings[key]:g}")
+        var.trace_add("write", lambda *args, k=key, v=var: set_number(k, v))
+        tk.Label(box, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=2)
+        tk.Spinbox(box, from_=0, to=20, increment=0.1, format="%.1f", width=6,
+                   textvariable=var).grid(row=row, column=1, padx=5)
+    colors = [("cross_color", "Marker colour"), ("text_color", "Font colour")]
+    for row, (key, label) in enumerate(colors, start=len(numbers) + 1):
+        swatch = tk.Label(box, width=8, bg=settings[key], relief="sunken")
+        swatch.bind("<Button-1>", lambda event, k=key, s=swatch: pick_color(k, s))
+        tk.Label(box, text=label).grid(row=row, column=0, sticky="w", padx=5, pady=2)
+        swatch.grid(row=row, column=1, padx=5)
 
     tk.Button(win, text="Select image", width=22, command=pick_image).pack(pady=3)
     tk.Button(win, text="Select folder (batch)", width=22, command=pick_folder).pack(pady=(3, 15))
@@ -80,26 +147,106 @@ fish = 1
 count = 0
 artists = []
 result = None
+press = None
+px_scale = 1
+base_px = 1
 
-def on_click(event):
+def size_px(key):
+    return settings[key] / 100 * base_px
+
+def label_offset():
+    return 0 if settings["marker"] == "none" else size_px("marker_pct") / 2
+
+def style_mark(dot, txt):
+    dot.set_markersize(size_px("marker_pct") * px_scale)
+    dot.set_markeredgewidth(size_px("marker_pct") / 8 * px_scale)
+    txt.set_fontsize(size_px("font_pct") * px_scale)
+
+def update_marks(*args):
+    global px_scale
+    ax.apply_aspect()
+    height = ax.get_window_extent().height * 72 / fig.dpi
+    px_scale = height / abs(ax.get_ylim()[1] - ax.get_ylim()[0])
+    for dot, txt in artists:
+        style_mark(dot, txt)
+
+def add_mark(x, y):
     global count
+    count += 1
+    offset = label_offset()
+    dot, = ax.plot(x, y, marker=settings["marker"], linestyle="none",
+                   color=settings["cross_color"], markerfacecolor="none")
+    txt = ax.text(x + offset, y - offset, str(count), color=settings["text_color"],
+                  ha="left" if offset else "center", va="baseline" if offset else "center")
+    style_mark(dot, txt)
+    artists.append((dot, txt))
+    fig.canvas.draw_idle()
+
+def on_press(event):
+    global press
     if event.inaxes != ax or event.button != 1:
         return
     # do not annotate while the zoom/pan tool is active
     if fig.canvas.toolbar.mode != "":
         return
-    count += 1
-    dot, = ax.plot(event.xdata, event.ydata, "r.", markersize=4)
-    txt = ax.text(event.xdata + 3, event.ydata - 3, str(count), color="yellow", fontsize=8)
-    artists.append((dot, txt))
+    box = ax.get_window_extent()
+    press = {"x": event.x, "y": event.y, "xdata": event.xdata, "ydata": event.ydata,
+             "xlim": ax.get_xlim(), "ylim": ax.get_ylim(),
+             "width": box.width, "height": box.height, "panning": False}
+
+def on_motion(event):
+    if press is None or event.button != 1:
+        return
+    dx = event.x - press["x"]
+    dy = event.y - press["y"]
+    if dx * dx + dy * dy > 25:
+        press["panning"] = True
+    if press["panning"]:
+        x0, x1 = press["xlim"]
+        y0, y1 = press["ylim"]
+        shift_x = dx * (x1 - x0) / press["width"]
+        shift_y = dy * (y1 - y0) / press["height"]
+        ax.set_xlim(x0 - shift_x, x1 - shift_x)
+        ax.set_ylim(y0 - shift_y, y1 - shift_y)
+        fig.canvas.draw_idle()
+
+def on_release(event):
+    global press
+    if press is not None and not press["panning"]:
+        add_mark(press["xdata"], press["ydata"])
+    press = None
+
+def zoom(factor, event):
+    xlim = ax.get_xlim()
+    ylim = ax.get_ylim()
+    x = event.xdata if event.xdata is not None else sum(xlim) / 2
+    y = event.ydata if event.ydata is not None else sum(ylim) / 2
+    ax.set_xlim([x + (v - x) / factor for v in xlim])
+    ax.set_ylim([y + (v - y) / factor for v in ylim])
+    fig.canvas.draw_idle()
+
+def rotate():
+    height = im.get_array().shape[0]
+    data = np.rot90(im.get_array(), -1)
+    im.set_data(data)
+    im.set_extent((-0.5, data.shape[1] - 0.5, data.shape[0] - 0.5, -0.5))
+    offset = label_offset()
+    for dot, txt in artists:
+        x = height - 1 - dot.get_ydata()[0]
+        y = dot.get_xdata()[0]
+        dot.set_data([x], [y])
+        txt.set_position((x + offset, y - offset))
+    ax.set_xlim(-0.5, data.shape[1] - 0.5)
+    ax.set_ylim(data.shape[0] - 0.5, -0.5)
+    fig.canvas.toolbar.update()
+    fig.canvas.toolbar.push_current()
     fig.canvas.draw_idle()
 
 def on_key(event):
     global fish, count, result
-    if event.key == "r":
+    if event.key == "n":
         fish += 1
         count = 0
-        print(f"Fish {fish}")
     elif event.key == "u" and artists:
         count = max(0, count - 1)
         dot, txt = artists.pop()
@@ -114,18 +261,33 @@ def on_key(event):
         plt.close(fig)
     elif event.key == "q":
         plt.close(fig)
+    elif event.key == "r":
+        rotate()
+    elif event.key in ("+", "="):
+        zoom(1.25, event)
+    elif event.key in ("-", "_"):
+        zoom(1 / 1.25, event)
 
 def annotate(img, title):
-    global fig, ax, fish, count, artists, result
+    global fig, ax, im, fish, count, artists, result, press, base_px
     fish = 1
     count = 0
     artists = []
     result = None
+    press = None
     fig, ax = plt.subplots()
-    ax.imshow(img, cmap="gray")
-    ax.set_title(title)
-    fig.canvas.mpl_connect("button_press_event", on_click)
+    im = ax.imshow(img, cmap="gray")
+    base_px = im.get_array().shape[1]
+    ax.set_title(title, fontsize=9)
+    fig.canvas.toolbar.push_current()
+    ax.callbacks.connect("xlim_changed", update_marks)
+    ax.callbacks.connect("ylim_changed", update_marks)
+    fig.canvas.mpl_connect("resize_event", update_marks)
+    fig.canvas.mpl_connect("button_press_event", on_press)
+    fig.canvas.mpl_connect("motion_notify_event", on_motion)
+    fig.canvas.mpl_connect("button_release_event", on_release)
     fig.canvas.mpl_connect("key_press_event", on_key)
+    update_marks()
     plt.show()
     return result
 
@@ -137,9 +299,11 @@ while True:
     for i, path in enumerate(paths, 1):
         if len(paths) > 1:
             title = (f"{os.path.basename(path)} ({i}/{len(paths)})\n"
-                     "Click vertebrae | r = new fish | u = undo | s = save and next | q = cancel batch")
+                     "click = mark | drag = pan | +/- = zoom | h = reset view\n"
+                     "r = rotate | n = new fish | u = undo | s = save and next | q = cancel batch")
         else:
-            title = "Click vertebrae | r = new fish | u = undo | s = save | q = cancel"
+            title = ("click = mark | drag = pan | +/- = zoom | h = reset view\n"
+                     "r = rotate | n = new fish | u = undo | s = save | q = cancel")
         annotated = annotate(load_image(path), title)
         if annotated is None:
             break

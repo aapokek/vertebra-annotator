@@ -70,17 +70,36 @@ After saving, the program returns to the start screen.
 
 | Action | Key |
 |---|---|
-| Annotate a vertebra | Left mouse button |
-| New fish (numbering restarts at 1) | `r` |
+| Annotate a vertebra | Left click |
+| Pan | Left click and drag |
+| Zoom in / out | `+` / `-` |
+| Reset view | `h` |
+| Rotate image 90° clockwise | `r` |
+| New fish (numbering restarts at 1) | `n` |
 | Undo last point | `u` |
 | Save (batch mode: save and go to next image) | `s` |
 | Cancel and return to start screen | `q` |
 
-- Zoom and pan are available from the matplotlib toolbar. While a toolbar
-  tool is active, clicks do not place points.
+- A click places a mark, dragging pans the view. `+` / `-` zoom around the
+  mouse pointer. The matplotlib toolbar tools also work, and while one is
+  active, clicks do not place points.
+- Rotating (`r`) turns the image and the marks already placed together, and
+  the saved image keeps the rotation.
 - The saved image is the current view, so zoom back out to the full image
   before pressing `s` if you want the whole picture.
 - In batch mode, `q` cancels the whole batch and nothing is saved.
+
+## Marking settings
+
+Marker type, marker size, marker colour, font size and font colour are set on the start
+screen and saved automatically to gitignored `.vertebra_annotator.json` next to
+`annotate.py`, so they are remembered between runs. Font and marker sizes are
+percentages of the image width, so every mark looks identical relative to the
+image regardless of the zoom level it was placed at and of the image
+resolution. The marker types are the matplotlib marker set (cross, plus, circle, 
+triangles, square, star and so on, except the single-pixel marker). Shapes are 
+drawn hollow so the vertebra stays visible. Choose `none` to show only the numbers, 
+centred on the click.
 
 ## Troubleshooting
 
