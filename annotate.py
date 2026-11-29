@@ -287,7 +287,8 @@ def on_key(event):
     elif event.key == "s":
         extent = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
         buf = io.BytesIO()
-        fig.savefig(buf, format="png", dpi=200, bbox_inches=extent)
+        fig.savefig(buf, format="png", dpi=abs(ax.get_ylim()[1] - ax.get_ylim()[0]) / extent.height,
+                    bbox_inches=extent)
         result = Image.open(buf).convert("RGB")
         plt.close(fig)
     elif event.key == "q":
