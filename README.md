@@ -85,8 +85,8 @@ After saving, the program returns to the start screen.
   active, clicks do not place points.
 - Rotating (`r`) turns the image and the marks already placed together, and
   the saved image keeps the rotation.
-- The saved image is the current view, so zoom back out to the full image
-  before pressing `s` if you want the whole picture.
+- The saved image always contains the whole image at its original resolution,
+  regardless of the current zoom.
 - In batch mode, `q` cancels the whole batch and nothing is saved.
 
 ## Marking settings

@@ -285,6 +285,9 @@ def on_key(event):
         txt.remove()
         fig.canvas.draw_idle()
     elif event.key == "s":
+        rows, cols = im.get_array().shape[:2]
+        ax.set_xlim(-0.5, cols - 0.5)
+        ax.set_ylim(rows - 0.5, -0.5)
         extent = ax.get_window_extent().transformed(fig.dpi_scale_trans.inverted())
         buf = io.BytesIO()
         fig.savefig(buf, format="png", dpi=abs(ax.get_ylim()[1] - ax.get_ylim()[0]) / extent.height,
